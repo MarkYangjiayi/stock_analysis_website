@@ -10,7 +10,8 @@ services:
         max-size: "10m"
         max-file: "3"
     healthcheck:
-      test: ["CMD", "curl", "-x", "socks5h://127.0.0.1:9091", "-fsSL", "https://www.cloudflare.com/cdn-cgi/trace"]
+      # Docker 不会重启 unhealthy 的容器：隧道连续 10 次不通（约 6 分钟）就结束主进程，由 restart: always 重连。
+      test: ["CMD-SHELL", "curl -x socks5h://127.0.0.1:9091 -fsSL -m 8 -o /dev/null https://www.cloudflare.com/cdn-cgi/trace && rm -f /tmp/fails || { echo >> /tmp/fails; [ $$(wc -l < /tmp/fails) -lt 10 ] || { rm -f /tmp/fails; kill 1; }; exit 1; }"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -44,7 +45,8 @@ services:
       - HTTPS_PROXY=socks5h://warp:9091
       - ALL_PROXY=socks5h://warp:9091
       # 飞书直连、不经 WARP：2026-10-19 早报在 WARP 这一跳连接超时而丢失。
-      - NO_PROXY=localhost,127.0.0.1,yahoo.com,.yahoo.com,finance.yahoo.com,api.deepseek.com,.deepseek.com,open.feishu.cn,.feishu.cn,.larksuite.com
+      # EODHD 直连：2026-11-24 WARP 隧道不通，行情拉取连续失败 5 天。
+      - NO_PROXY=localhost,127.0.0.1,yahoo.com,.yahoo.com,finance.yahoo.com,api.deepseek.com,.deepseek.com,open.feishu.cn,.feishu.cn,.larksuite.com,eodhd.com,.eodhd.com,.eodhistoricaldata.com
     depends_on:
       data-permissions:
         condition: service_completed_successfully
@@ -78,7 +80,8 @@ services:
       - HTTPS_PROXY=socks5h://warp:9091
       - ALL_PROXY=socks5h://warp:9091
       # 飞书直连、不经 WARP：2026-10-19 早报在 WARP 这一跳连接超时而丢失。
-      - NO_PROXY=localhost,127.0.0.1,yahoo.com,.yahoo.com,finance.yahoo.com,api.deepseek.com,.deepseek.com,open.feishu.cn,.feishu.cn,.larksuite.com
+      # EODHD 直连：2026-11-24 WARP 隧道不通，行情拉取连续失败 5 天。
+      - NO_PROXY=localhost,127.0.0.1,yahoo.com,.yahoo.com,finance.yahoo.com,api.deepseek.com,.deepseek.com,open.feishu.cn,.feishu.cn,.larksuite.com,eodhd.com,.eodhd.com,.eodhistoricaldata.com
     depends_on:
       backend:
         condition: service_healthy
